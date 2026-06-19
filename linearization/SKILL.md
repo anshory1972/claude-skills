@@ -65,6 +65,41 @@ The `V`/`w` convention for nominal terms solves this: `VXCOM` (coefficient) and 
 
 ---
 
+## Naming conventions for coefficients and aggregates
+
+### V prefix — base-period value coefficients
+Regardless of whether a variable is a quantity or nominal/value, **base-period monetary/value coefficients always use the `V` prefix**.
+
+| Element | Example |
+|---|---|
+| Base-period value coefficient (indexed) | `VCAP(i)`, `VLAB(s)` |
+| Base-period value coefficient (scalar) | `VGDP` |
+| Quantity pct-change variable | `xcap(i)`, `xcap_i` |
+| Nominal pct-change variable | `wxcom` |
+
+Shares are always computed from value coefficients:
+```
+SCAP(i) = VCAP(i) / VCAP_I
+```
+
+### _<INDEX> suffix — aggregation over an index
+A trailing `_<INDEXLETTER>` (uppercase) on a coefficient name means it is the **sum/aggregate over that index**. The index letter matches the summation index used in the equation.
+
+| Suffix | Meaning | Example |
+|---|---|---|
+| `_I` | aggregated over index `i` | `VCAP_I = SUM(i,IND, VCAP(i))` |
+| `_J` | aggregated over index `j` | `VCAP_J = SUM(j,IND, VCAP(j))` |
+| `_S` | aggregated over index `s` | `VLAB_S = SUM(s,SEC, VLAB(s))` |
+| `_U` | aggregated over index `u` | `VOUT_U = SUM(u,USE, VOUT(u))` |
+
+Always declare aggregate coefficients explicitly before use:
+```tablo
+Coefficient VCAP_I ;
+Formula     VCAP_I = SUM(i,IND, VCAP(i)) ;
+```
+
+---
+
 ## STEP 3 — Apply linearization rules
 
 ### Core rules (GEMPACK Manual §18.2.2)
