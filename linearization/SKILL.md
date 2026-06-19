@@ -23,105 +23,79 @@ Given a levels equation (plain text, LaTeX, image, or PDF), produce:
 
 ---
 
-## FIRST: ask the user which notation convention to use
+## STEP 1 — Ask which notation convention to use
 
-Before doing any derivation, always ask:
+Before doing any derivation, ask:
 
 > "Which notation convention should I use?
-> 1. **p-rule** — prefix `p_` to the level variable name (e.g., `XTOT` → `p_XTOT`)
-> 2. **lowercase rule** — percentage-change variable is the lowercase of the level (e.g., `XTOT` → `xtot`)
+> 1. **p-rule** — prefix `p_` to the level variable name (e.g., `XTOT` → `p_XTOT`). Always safe, no naming conflicts.
+> 2. **lowercase rule** — percentage-change variable is the lowercase of the level (e.g., `XTOT` → `xtot`). Requires care — see naming rules below."
 
-Wait for their answer before proceeding. If the user has already specified a convention in the same message as the equation, use it directly without asking.
-
-Apply the chosen convention consistently across both the math derivation and the TABLO code.
+If the user has already specified a convention in the same message as the equation, use it directly without asking.
 
 ---
 
-## Background: percentage-change linearization
+## STEP 2 — Identify term types in the equation
 
-In Johansen-style CGE models, all equations are expressed in percentage-change form. If `V` is a
-levels variable, its associated percentage-change variable `p_V` satisfies:
+Work through every term in the equation and classify it. Ask the user to confirm if unsure.
 
-```
-p_V = 100 * dV / V
-```
+### Rule 1: Exponents are always parameters
+Any term appearing as an **exponent** (power) is always a parameter — it has no percentage-change form and drops out as a multiplier.
 
-So `dV = V * p_V / 100`. Parameters have zero differential.
+Example: in `XTOT = ATOT * XCAP^ALPHA * XLAB^BETA`, the terms `ALPHA` and `BETA` are parameters.
+
+### Rule 2: Ask for remaining terms
+For every non-exponent term, ask: **"Is this term a variable or a coefficient/parameter?"**
+
+A variable changes endogenously in the model and gets a percentage-change form.
+A coefficient/parameter is fixed at base-period values and has zero differential.
+
+### Rule 3: For each variable, ask if it is nominal/value or quantity
+
+This matters only under the **lowercase rule** (p-rule is always safe):
+
+| Term type | Level name convention | Pct-change name convention | Conflict risk? |
+|---|---|---|---|
+| **Nominal/value** (e.g., expenditure flow) | Start with `V` (e.g., `VXCOM`) | Start with `w` (e.g., `wxcom`) | None — names are genuinely different |
+| **Quantity** | Any name (e.g., `XCOM`) | Lowercase of level (e.g., `xcom`) | None — level quantity rarely appears directly in model equations alongside its pct-change form |
+
+**Why this matters:** GEMPACK is case-insensitive, so `XCOM` and `xcom` are the **same identifier**. In the immediate form of sum/difference rules, base-period level values appear as coefficients alongside pct-change variables. If both have the same name (differing only in case), GEMPACK cannot distinguish them.
+
+The `V`/`w` convention for nominal terms solves this: `VXCOM` (coefficient) and `wxcom` (variable) are genuinely different names even in a case-insensitive system.
 
 ---
 
-## Core linearization rules (Table 18.1, GEMPACK Manual §18.2.2)
+## STEP 3 — Apply linearization rules
 
-All rules below assume associated linear variables are **percentage-change** variables.
+### Core rules (GEMPACK Manual §18.2.2)
+
+All rules assume associated linear variables are **percentage-change** variables.
 
 | Rule | Levels | → | Percentage-change |
 |---|---|---|---|
 | Product | `R = C*P*Q` | → | `p_R = p_P + p_Q` |
 | Quotient | `R = C*P/Q` | → | `p_R = p_P - p_Q` |
 | Power | `R = C*P^D` | → | `p_R = D*p_P` |
-| Sum (a) | `R = P + Q` | → | `p_R = (P/R)*p_P + (Q/R)*p_Q` |
-| Sum (b) | `R = P + Q` | → | `R*p_R = P*p_P + Q*p_Q` |
-| Difference (a) | `R = P - Q` | → | `p_R = (P/R)*p_P - (Q/R)*p_Q` |
-| Difference (b) | `R = P - Q` | → | `R*p_R = P*p_P - Q*p_Q` |
+| Sum (share form) | `R = P + Q` | → | `p_R = (P/R)*p_P + (Q/R)*p_Q` |
+| Sum (immediate form) | `R = P + Q` | → | `R*p_R = P*p_P + Q*p_Q` |
+| Difference (share form) | `R = P - Q` | → | `p_R = (P/R)*p_P - (Q/R)*p_Q` |
+| Difference (immediate form) | `R = P - Q` | → | `R*p_R = P*p_P - Q*p_Q` |
 | General function | `C = F(A)` | → | `p_C = [F'(A)*A/F(A)]*p_A` |
 | Sum over index | `C = SUM(j, A(j))` | → | `C*p_C = SUM(j, A(j)*p_A(j))` |
 | Product over index | `C = PROD(j, A(j))` | → | `p_C = SUM(j, p_A(j))` |
 
-`C` and `D` are constants/parameters (their differential is zero).
+`C` and `D` are constants/parameters (zero differential).
 
-Form (b) of Sum/Difference is often simpler and is preferred in GEMPACK practice (avoids explicit shares).
+### Sum/Difference: which form to use?
 
----
+Always offer **both forms**. Flag the following:
 
-## CES and CET functions
-
-These are the most complex standard cases. Read `references/ces_cet.md` for full derivations.
-
-**CES demand (cost-minimizing input demands):**
-
-Levels: `X_i = X * [P_i / (SUM_j S_j * P_j^(1-σ))^(1/(1-σ))]^(-σ)`
-
-Linearized (Armington/CES demand, TABLO form):
-```
-x_i = x - σ * (p_i - p)
-```
-where `p` is the CES price index (itself linearized as a share-weighted sum of input prices):
-```
-p = SUM(i, S_i * p_i)        [with shares S_i evaluated at base-period values]
-```
-
-**CET supply allocation:**
-Mirror of CES with elasticity of transformation `ω` (usually negative or expressed as positive):
-```
-x_i = x + ω * (p_i - p)
-```
+- **Share form** is always safe under both notation conventions. The ratio `P/R` is a dimensionless share declared as a separate named coefficient — no naming conflict possible.
+- **Immediate form** is safe under the **p-rule** (always). Under the **lowercase rule**, it is safe only if nominal/value terms follow the `V`/`w` naming convention. If any nominal term does not follow this convention, warn the user and recommend either the share form or renaming the coefficient with a `V` prefix.
 
 ---
 
-## How to linearize: procedure
-
-### Step 1 — Identify variable types
-- Which symbols are **variables** (get percentage-change forms)?
-- Which are **parameters / coefficients** (treated as constants, zero differential)?
-
-### Step 2 — Apply rules top-down
-Break the expression into its arithmetic components, apply the matching rule from the table above.
-For complex expressions, work inside-out: linearize the innermost sub-expression first.
-
-**Example: `A = B*C + D`**
-```
-A*p_A = B*C*(p_B + p_C) + D*p_D      [Sum(b) + Product rule]
-```
-
-### Step 3 — Simplify using base-period values
-The coefficients `B`, `C`, `D`, `A` in the linearized equation are evaluated at **base-period
-(pre-simulation) values**. In TABLO these become `Coefficient` values read from the database.
-
-### Step 4 — Write TABLO code
-
----
-
-## TABLO output format
+## STEP 4 — Write TABLO code
 
 ### Equation only (minimal)
 ```tablo
@@ -130,55 +104,61 @@ Equation E_varname
   (all,i,SET)  p_R(i) = p_P(i) + p_Q(i) ;
 ```
 
-### With paired Formula (recommended for sum/aggregation equations)
-Always keep Formula and Equation in sync — if you add a term to the Formula, add it to the Equation too (GEMPACK Manual §18.6).
+### With paired Formula (for sum/aggregation equations)
+Always keep Formula and Equation in sync — adding a term to one requires adding it to the other (GEMPACK Manual §18.6).
 
 ```tablo
-Formula (Initial) V0GNE = V3TOT + V2TOT + V5TOT ;
+Formula (Initial) VXGNE = VX3TOT + VX2TOT + VX5TOT ;
 
-Equation E_x0gne
-  V0GNE * x0gne = V3TOT*x3tot + V2TOT*x2tot + V5TOT*x5tot ;
+Equation E_wxgne
+  # Expenditure aggregate — immediate form #
+  VXGNE * wxgne = VX3TOT*wx3tot + VX2TOT*wx2tot + VX5TOT*wx5tot ;
 ```
 
-### Naming conventions
-- Levels variables: `UPPERCASE` (e.g., `XC`, `PC`, `V0IMP`)
-- Percentage-change variables: `lowercase` (e.g., `p_xc`, `xc`, `p0imp`)
-- Coefficients (base-period values): `UPPERCASE` (e.g., `DVCOMIN`, `S0IMP`)
-- Equation labels: prefix `E_` followed by the variable name (e.g., `E_x0imp`)
+### Naming conventions summary
+
+| Element | p-rule | lowercase rule |
+|---|---|---|
+| Levels variable (quantity) | `XCOM` | `XCOM` (not used directly in equations) |
+| Pct-change variable (quantity) | `p_XCOM` | `xcom` |
+| Levels coefficient (nominal/value) | `VXCOM` | `VXCOM` |
+| Pct-change variable (nominal/value) | `p_VXCOM` or `p_XCOM` | `wxcom` |
+| Parameter/coefficient (other) | `ALPHA`, `SIGMA` | `ALPHA`, `SIGMA` |
+| Equation label | `E_p_xcom` | `E_wxcom` or `E_xcom` |
+
+---
+
+## CES and CET functions
+
+These are the most complex standard cases. Read `references/ces_cet.md` for full derivations.
+
+**CES demand (Armington):**
+```
+x(i) = x - SIGMA * (p(i) - pz)
+pz = SUM(i, S(i) * p(i))          [S(i) = value shares at base period]
+```
+
+**CET supply allocation:**
+```
+x(i) = x + OMEGA * (p(i) - pz)
+pz = SUM(i, S(i) * p(i))
+```
 
 ---
 
 ## Output to produce
 
-For every user request, produce **both**:
+For every request, produce **both** by default:
 
-1. **Math derivation** — show the steps clearly, using the rule names from Table 18.1. Write in standard mathematical notation (fractions, subscripts). Use LaTeX if the user provided LaTeX input; otherwise use plain readable notation.
+1. **Math derivation** — show steps with rule names. Use LaTeX if user provided LaTeX; otherwise plain notation.
+2. **TABLO code** — complete `Equation` block with label, comment, set qualifiers, correct syntax.
 
-2. **TABLO code** — a complete `Equation` block, including:
-   - The equation label (`E_varname`)
-   - A comment string (`# ... #`) describing the equation
-   - Set qualifiers `(all,i,SET)` if the equation is indexed
-   - Correct TABLO syntax (semicolon at end, correct use of `SUM`)
-
-If the user only asks for one (math or TABLO), produce only that. Default is to produce both.
+If the user asks for only one, produce only that.
 
 ---
 
-## Common patterns in CGE models
-
-| Equation type | Typical linearization |
-|---|---|
-| Market clearing: `XCOM = XH + SUM(j, XC(j))` | `XCOM*p_XCOM = XH*p_XH + SUM(j, XC(j)*p_XC(j))` |
-| Demand from value: `X = DV / P` | `p_X = p_DV - p_P` |
-| Price index (Paasche): `V = SUM(i, P(i)*Q(i))` | `V*p_V = SUM(i, P(i)*Q(i)*(p_P(i)+p_Q(i)))` |
-| Zero-profit: `P*X = SUM(i, PI(i)*XI(i))` | `p_P + p_X = SUM(i, SI*(p_PI(i)+p_XI(i)))` (share-weighted) |
-| Leontief: `X(i) = a(i)*Z` | `p_X(i) = p_Z` (parameter `a(i)` drops out) |
-
----
-
-## Notes and cautions (from GEMPACK Manual §18.5)
+## Notes and cautions (GEMPACK Manual §18.5)
 
 - Linearization is exact only at base-period values. Multi-step solution (Euler/Gragg) improves accuracy.
-- The simulation must **start from values satisfying the levels equations**; otherwise substitution of levels back into linearized coefficients is invalid.
-- Percentage-change variables measure the change **between pre- and post-simulation values** of the coefficient.
-- When in doubt, put the **levels equation directly in TABLO** (`Formula & Equation`) and let TABLO differentiate it automatically — this avoids hand-linearization errors.
+- Simulation must start from values satisfying the levels equations.
+- When in doubt, put the levels equation directly in TABLO (`Formula & Equation`) and let TABLO linearize it automatically.
