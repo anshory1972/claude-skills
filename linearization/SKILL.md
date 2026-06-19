@@ -50,16 +50,19 @@ For every non-exponent term, ask: **"Is this term a variable or a coefficient/pa
 A variable changes endogenously in the model and gets a percentage-change form.
 A coefficient/parameter is fixed at base-period values and has zero differential.
 
-### Rule 3: For each variable, ask if it is nominal/value or quantity
+### Rule 3: For each variable, ask if it is nominal/value, quantity, or price
 
 This matters only under the **lowercase rule** (p-rule is always safe):
 
-| Term type | Level name convention | Pct-change name convention | Conflict risk? |
-|---|---|---|---|
-| **Nominal/value** (e.g., expenditure flow) | Start with `V` (e.g., `VXCOM`) | Start with `w` (e.g., `wxcom`) | None — names are genuinely different |
-| **Quantity** | Any name (e.g., `XCOM`) | Lowercase of level (e.g., `xcom`) | None — level quantity rarely appears directly in model equations alongside its pct-change form |
+| Term type | Description | Level coefficient | Pct-change variable | Conflict risk? |
+|---|---|---|---|---|
+| **Nominal/value** | Expenditure flow (price × quantity) | `V` prefix, e.g., `VXCOM` | `w` prefix, e.g., `wxcom` | None — `VXCOM` ≠ `wxcom` |
+| **Quantity** | Physical quantity | No level in model equations | Lowercase, e.g., `xcom` | None |
+| **Price** | Price index or unit price | No level in model equations | Lowercase, e.g., `pcom` | None |
 
-**Why this matters:** GEMPACK is case-insensitive, so `XCOM` and `xcom` are the **same identifier**. In the immediate form of sum/difference rules, base-period level values appear as coefficients alongside pct-change variables. If both have the same name (differing only in case), GEMPACK cannot distinguish them.
+Quantity and price terms are treated the same way — their level values do not appear directly in model equations alongside their pct-change forms, so there is no naming conflict with the lowercase rule.
+
+**Why nominal terms need special treatment:** GEMPACK is case-insensitive, so `XCOM` and `xcom` are the **same identifier**. In the immediate form of sum/difference rules, base-period level values appear as coefficients alongside pct-change variables. If both have the same name (differing only in case), GEMPACK cannot distinguish them.
 
 The `V`/`w` convention for nominal terms solves this: `VXCOM` (coefficient) and `wxcom` (variable) are genuinely different names even in a case-insensitive system.
 
@@ -154,12 +157,12 @@ Equation E_wxgne
 
 | Element | p-rule | lowercase rule |
 |---|---|---|
-| Levels variable (quantity) | `XCOM` | `XCOM` (not used directly in equations) |
 | Pct-change variable (quantity) | `p_XCOM` | `xcom` |
-| Levels coefficient (nominal/value) | `VXCOM` | `VXCOM` |
-| Pct-change variable (nominal/value) | `p_VXCOM` or `p_XCOM` | `wxcom` |
-| Parameter/coefficient (other) | `ALPHA`, `SIGMA` | `ALPHA`, `SIGMA` |
-| Equation label | `E_p_xcom` | `E_wxcom` or `E_xcom` |
+| Pct-change variable (price) | `p_PCOM` | `pcom` |
+| Level coefficient (nominal/value) | `VXCOM` | `VXCOM` |
+| Pct-change variable (nominal/value) | `p_XCOM` | `wxcom` |
+| Parameter/coefficient | `ALPHA`, `SIGMA` | `ALPHA`, `SIGMA` |
+| Equation label | `E_p_xcom` | `E_xcom` or `E_wxcom` |
 
 ---
 
